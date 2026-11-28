@@ -54,11 +54,12 @@ public sealed class AapSession : IAsyncDisposable
     // The open AAP pipe (message mode): one packet per message out; in, a kind byte, then a packet or the channel end.
     private readonly NamedPipeClientStream _stream;
     private readonly SettingsStore _settings;
+    private readonly HeartRateHistoryStore _heartRateHistory;
     private readonly byte[] _readBuffer = new byte[1 + ReadBufferSize];
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     // Serializes stem-cycle (0x1A) writes from attach, SetStemModesAsync and Allow Off.
     private readonly SemaphoreSlim _stemGate = new(1, 1);
-    // Serializes SetHeartRateAsync (user toggles and the restart after a re-attach).
+    // Serializes user toggles with automatic starts on attach or capability discovery.
     private readonly SemaphoreSlim _heartRateGate = new(1, 1);
     // Serializes Hearing Aid and Media Assist changes: each computes the shared Hearing Assist (0x33) from the state.
     private readonly SemaphoreSlim _hearingGate = new(1, 1);
@@ -87,8 +88,10 @@ public sealed class AapSession : IAsyncDisposable
     private Task _saves = Task.CompletedTask;
     // Set before _life is cancelled so the read loop ends with NoInitialReport.
     private bool _noInitialReport;
-    // Heart rate ran in the session this one replaced (CarryOver): started again once Ready.
-    private bool _resumeHeartRate;
+    // Used on the packet and command paths under _stateLock.
+    private bool _heartRateTracking;
+    // Automatic attach/capability checks and manual commands share _heartRateGate.
+    private bool _heartRateStartHandled;
     // Read loop: 0x58 mic audio packets are logged as one count at the end of the session.
     private int _audioCount;
     private long _audioWindowStart;
@@ -96,11 +99,13 @@ public sealed class AapSession : IAsyncDisposable
     private readonly Dictionary<int, byte[]> _lastInbound = [];
 
     /// <param name="productId">The pair's Bluetooth product ID (<see cref="LinkDevice.ProductId"/>), 0 when unknown.</param>
-    internal AapSession(ulong address, NamedPipeClientStream stream, SettingsStore settings, ushort productId)
+    internal AapSession(ulong address, NamedPipeClientStream stream, SettingsStore settings, HeartRateHistoryStore heartRateHistory, ushort productId)
     {
         Address = address;
         _stream = stream;
         _settings = settings;
+        _heartRateHistory = heartRateHistory;
+        _heartRateTracking = settings.GetHeartRateTracking(address);
         // The AirPods send 0x1D (model) only once this PC is their active device, which can take half a minute; until
         // then the stored or product-ID model is used but not saved.
         string? modelNumber = settings.GetModel(address)?.Number ?? Models.ModelNumberOf(productId);
@@ -141,12 +146,11 @@ public sealed class AapSession : IAsyncDisposable
 
     /// <summary>
     /// Automatic re-attach, before <see cref="Start"/>: shows the previous session's battery and ear state until this
-    /// one reports its own, and restarts heart rate once Ready if it was on.
+    /// one reports its own.
     /// </summary>
     internal void CarryOver(AapSession previous)
     {
         State.CarryOver(previous.State);
-        _resumeHeartRate = previous.State.HeartRate != HeartRateStatus.Off;
     }
 
     internal void Start()
@@ -464,15 +468,34 @@ public sealed class AapSession : IAsyncDisposable
     /// Starts (3 attempts of 12 s each for a first reading) or stops the heart-rate stream. Calls are serialized and a
     /// stop awaits any running start, so the last call wins.
     /// </summary>
-    public async Task<bool> SetHeartRateAsync(bool on)
+    public Task<bool> SetHeartRateAsync(bool on) => ApplyHeartRateTrackingAsync(on, automatic: false);
+
+    private async Task<bool> ApplyHeartRateTrackingAsync(bool on, bool automatic)
     {
-        if (on && !State.HeartRateSupported)
-        {
-            throw new InvalidOperationException("Heart-rate streaming is only enabled for a device that reports AirPods Pro 3 support.");
-        }
         await _heartRateGate.WaitAsync().ConfigureAwait(false);
         try
         {
+            if (_life.IsCancellationRequested)
+            {
+                return false;
+            }
+            lock (_stateLock)
+            {
+                if (automatic && (_heartRateStartHandled || !_heartRateTracking || State.Status != SessionStatus.Ready || !State.HeartRateSupported))
+                {
+                    return false;
+                }
+                if (on && !State.HeartRateSupported)
+                {
+                    throw new InvalidOperationException("Heart-rate streaming requires a supported device.");
+                }
+                _heartRateStartHandled = true;
+                if (!automatic)
+                {
+                    _heartRateTracking = on;
+                    QueueSave("heartRateTracking", () => _settings.SetHeartRateTracking(Address, on));
+                }
+            }
             if (_heartRateCts is { } previous)
             {
                 _heartRateCts = null;
@@ -519,6 +542,9 @@ public sealed class AapSession : IAsyncDisposable
             }
             try
             {
+                // Any command which passed the cancellation check has now published its task and queued its preference.
+                await _heartRateGate.WaitAsync().ConfigureAwait(false);
+                _heartRateGate.Release();
                 await _heartRateTask.ConfigureAwait(false);
             }
             catch (Exception e)
@@ -659,6 +685,11 @@ public sealed class AapSession : IAsyncDisposable
         lock (_stateLock)
         {
             change = Aap.Apply(packet, State);
+            // Inbound Apply yields this flag for every validated measurement, including consecutive equal BPMs.
+            if ((change & DeviceChange.HeartRate) != 0 && _heartRateTracking && State.HeartRateBpm is byte bpm)
+            {
+                _heartRateHistory.Record(Address, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), bpm);
+            }
             if (change != DeviceChange.None)
             {
                 Changed?.Invoke(change);
@@ -668,6 +699,10 @@ public sealed class AapSession : IAsyncDisposable
         if ((change & DeviceChange.HeartRate) != 0)
         {
             _heartRateReading?.TrySetResult();
+        }
+        if ((change & DeviceChange.Capabilities) != 0)
+        {
+            _ = ApplyHeartRateTrackingAsync(true, automatic: true);
         }
         if (State.InitialReportDone && State.Reported != _savedReported)
         {
@@ -764,18 +799,7 @@ public sealed class AapSession : IAsyncDisposable
             }
             SetStatus(SessionStatus.Ready);
             _ = FinishInitialReportAsync(firstSetting.Task, ct);
-            if (_resumeHeartRate)
-            {
-                Log.Info("aap", "init: starting heart rate again (it ran in the session this one replaced)");
-                try
-                {
-                    await SetHeartRateAsync(true).ConfigureAwait(false);
-                }
-                catch (InvalidOperationException e)
-                {
-                    Log.Warn("aap", $"init: heart rate not started: {e.Message}");
-                }
-            }
+            await ApplyHeartRateTrackingAsync(true, automatic: true).ConfigureAwait(false);
             await Task.Delay(InitialReportWindow, ct).ConfigureAwait(false);
             if ((State.Capabilities & DeviceCapabilities.AllowOff) != 0)
             {

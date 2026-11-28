@@ -28,8 +28,13 @@ internal sealed class PageMessage
     public double Height { get; set; }
 }
 
+internal sealed record HeartRateHistoryRequest(string Address, string Range, long EndMs, int Page, int RequestId,
+    long? ChartSpanMs = null, long? ChartEndMs = null, long? RecordsEndMs = null);
+
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(PageMessage))]
+[JsonSerializable(typeof(HeartRateHistoryRequest))]
+[JsonSerializable(typeof(IReadOnlyList<HeartRateHistoryPoint>), TypeInfoPropertyName = "HeartRatePoints")]
 internal sealed partial class PageJson : JsonSerializerContext;
 
 /// <summary>Writes host -> page messages (one JSON object with "type") with a reused UTF-8 writer. UI thread only.</summary>
@@ -145,6 +150,26 @@ internal sealed class MessageWriter
     {
         w.WriteString("heartRate", Camel(s.HeartRate));
         WriteNumber(w, "heartRateBpm", s.HeartRateBpm);
+    }
+
+    public string HeartRateHistory(int requestId, HeartRateHistoryResult? result)
+    {
+        Utf8JsonWriter w = Begin("heartRateHistory");
+        w.WriteNumber("requestId", requestId);
+        if (result is null)
+        {
+            w.WriteBoolean("error", true);
+            result = new HeartRateHistoryResult(0, null, null, null, [], []);
+        }
+        w.WriteNumber("count", result.Count);
+        WriteNumber(w, "min", result.Min);
+        WriteNumber(w, "max", result.Max);
+        WriteNumber(w, "average", result.Average);
+        w.WritePropertyName("points");
+        JsonSerializer.Serialize(w, result.Points, PageJson.Default.HeartRatePoints);
+        w.WritePropertyName("rows");
+        JsonSerializer.Serialize(w, result.Rows, PageJson.Default.HeartRatePoints);
+        return End();
     }
 
     /// <summary>
@@ -499,7 +524,7 @@ internal sealed class MessageWriter
         }
     }
 
-    private static void WriteNumber(Utf8JsonWriter w, string name, byte? value)
+    private static void WriteNumber(Utf8JsonWriter w, string name, double? value)
     {
         if (value is { } v)
         {

@@ -6,6 +6,7 @@ export type PageName =
   | 'unsupported'
   | 'restartNeeded'
   | 'home'
+  | 'heartRateHistory'
   | 'controls'
   | 'hearing'
   | 'windows'

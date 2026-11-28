@@ -5,6 +5,7 @@ import type {
   Conn,
   Device,
   DeviceId,
+  HeartRateHistory,
   HostToMain,
   HotkeyAction,
   HotkeyItem,
@@ -29,6 +30,7 @@ export type Section =
   | 'nc'
   | 'mic'
   | 'features'
+  | 'history'
   | 'controls'
   | 'windows'
   | 'langs'
@@ -51,6 +53,7 @@ const DEVICE_SECTIONS: Section[] = [
   'nc',
   'mic',
   'features',
+  'history',
   'controls',
   'windows',
 ];
@@ -66,6 +69,9 @@ const ALL_SECTIONS: Section[] = [
 
 export const store = {
   ready: false,
+  history: null as HeartRateHistory | null,
+  historyRequestId: 0,
+  historyRevision: 0,
   devices: [] as Entry[],
   byId: new Map<DeviceId, Entry>(),
   attached: null as DeviceId | null,
@@ -273,6 +279,7 @@ export const apply = (msg: HostToMain): void => {
   const st = store.state;
   switch (msg.type) {
     case 'init':
+      store.historyRevision++;
       store.startup = msg.startup;
       store.firstRun = msg.firstRun;
       store.adapterUnsupported = msg.adapterUnsupported;
@@ -335,6 +342,18 @@ export const apply = (msg: HostToMain): void => {
         st.heartRate = msg.heartRate;
         st.heartRateBpm = msg.heartRateBpm;
         mark('features');
+      }
+      break;
+    case 'heartRateSaved':
+      if (msg.address === store.selected) {
+        store.historyRevision++;
+        mark('history');
+      }
+      break;
+    case 'heartRateHistory':
+      if (msg.requestId === store.historyRequestId) {
+        store.history = msg;
+        mark('history');
       }
       break;
     case 'caps':

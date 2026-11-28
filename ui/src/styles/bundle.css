@@ -1057,6 +1057,97 @@
   stroke-width: 14;
   stroke-linecap: round;
 }
+.wp-history-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  color: var(--accent-text);
+  background: transparent;
+  border: 0;
+  padding: 5px 0;
+  font: inherit;
+  cursor: pointer;
+}
+.wp-history-link:hover { text-decoration: underline; }
+.wp-hist { display: grid; gap: var(--space-3); }
+.wp-hist__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.wp-hist__stats > div, .wp-hist__panel {
+  padding: var(--space-3);
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  min-width: 0;
+}
+.wp-hist__stats span, .wp-hist__axis, .wp-hist__status, .wp-hist__tip {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.wp-hist__stats strong { display: block; font-variant-numeric: tabular-nums; }
+.wp-hist__refresh { justify-self: end; }
+.wp-hist__panels { display: grid; align-items: start; gap: var(--space-2); }
+@media (min-width: 680px) {
+  .wp-hist__panels { grid-template-columns: 3fr 2fr; }
+}
+.wp-hist__toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  color: var(--text-primary);
+  background: transparent;
+  font: 600 14px var(--font-text);
+  cursor: pointer;
+}
+.wp-hist__panel.is-collapsed .wp-icon { transform: rotate(-90deg); }
+.wp-hist__tools { display: flex; justify-content: flex-end; gap: 3px; margin-bottom: var(--space-2); }
+.wp-hist__tools button {
+  min-width: 28px;
+  min-height: 26px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.wp-hist__tools button:hover:enabled { background: var(--surface-card-hover); }
+.wp-hist__tools button:disabled { opacity: .35; cursor: default; }
+.wp-hist__chart, .wp-hist__records { margin-top: var(--space-3); }
+.wp-hist__plot {
+  position: relative;
+  height: 140px;
+  margin: 0 4px 0 26px;
+  direction: ltr;
+  border-block: 1px solid var(--separator);
+  background: repeating-linear-gradient(to bottom,transparent 0 calc(25% - 1px),var(--separator) calc(25% - 1px) 25%);
+}
+.wp-hist__plot svg { width: 100%; height: 100%; overflow: visible; }
+.wp-hist__line { fill: none; stroke: var(--danger); vector-effect: non-scaling-stroke; stroke-width: 2; stroke-linejoin: round; }
+.wp-hist__marker { position: absolute; transform: translate(-50%, -50%); height: 7px; width: 7px; border-radius: 50%; background: var(--danger); }
+.wp-hist__high, .wp-hist__low { position: absolute; right: calc(100% + 4px); color: var(--text-tertiary); font-size: 11px; }
+.wp-hist__high { top: 0; }
+.wp-hist__low { bottom: 0; }
+.wp-hist__axis { direction: ltr; display: flex; justify-content: space-between; gap: 4px; margin: 4px 0 0 26px; font-variant-numeric: tabular-nums; }
+.wp-hist__tip { display: block; min-height: 1.5em; margin-top: 4px; text-align: center; }
+.wp-hist__scroll { max-height: 240px; overflow: auto; scrollbar-gutter: stable; }
+.wp-hist__scroll::-webkit-scrollbar { width: 6px; height: 6px; background: transparent; }
+.wp-hist__scroll::-webkit-scrollbar-button { display: none; }
+.wp-hist__scroll::-webkit-scrollbar-thumb { border-radius: 6px; background: var(--text-tertiary); }
+.wp-hist__scroll::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+.wp-hist__scroll table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12px; }
+.wp-hist__scroll th { position: sticky; top: 0; background: var(--surface-card); }
+.wp-hist__scroll th, .wp-hist__scroll td { border-bottom: 1px solid var(--separator); padding: 5px 2px; text-align: start; }
+.wp-hist__scroll th:last-child, .wp-hist__scroll td:last-child { text-align: end; }
+.wp-hist__paging { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
+
 .wp-hr {
   display: inline-flex;
   align-self: flex-start;
