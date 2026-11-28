@@ -78,6 +78,9 @@ internal sealed partial class TrayApp
                 RunCommand((s, _) => new ValueTask<bool>(s.SetHeartRateAsync(on)), Dirty.HeartRate);
                 break;
             }
+            case "getHeartRateHistory" when m.Value.ValueKind == JsonValueKind.Object:
+                _ = SendHeartRateHistoryAsync(pane, m.Value);
+                break;
             case "setHearingAid" when m.Value.ValueKind is JsonValueKind.True or JsonValueKind.False:
             {
                 bool on = m.Value.GetBoolean();
@@ -477,6 +480,42 @@ internal sealed partial class TrayApp
     }
 
     private KnownDevice? Find(ulong address) => _connections.GetDevices().Find(d => d.Address == address);
+
+    private async Task SendHeartRateHistoryAsync(WebPane pane, JsonElement value)
+    {
+        HeartRateHistoryRequest? request;
+        try
+        {
+            request = value.Deserialize(PageJson.Default.HeartRateHistoryRequest);
+        }
+        catch (JsonException e)
+        {
+            Log.Warn("ui", $"invalid heart rate history request: {e.Message}");
+            return;
+        }
+        if (request is null)
+        {
+            return;
+        }
+        HeartRateHistoryResult? result = null;
+        if (Mac.TryParse(request.Address, out ulong address) && address != 0 && request.Page >= 0
+            && request.EndMs > 0 && request.Range is "hour" or "day" or "week" or "month")
+        {
+            try
+            {
+                result = await _connections.HeartRateHistory.QueryAsync(address, request.Range, request.EndMs, request.Page,
+                    request.ChartSpanMs, request.ChartEndMs, request.RecordsEndMs);
+            }
+            catch (Exception e)
+            {
+                Log.Error("ui", "heart rate history query failed", e);
+            }
+        }
+        if (!_exiting && _main?.Pane == pane)
+        {
+            pane.Post(_writer.HeartRateHistory(request.RequestId, result));
+        }
+    }
 
     // ---- Device commands: success shows through the core's Changed event; failure sends the current value back ----
 

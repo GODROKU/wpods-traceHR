@@ -143,6 +143,7 @@ internal sealed partial class TrayApp : ApplicationContext
         connections.Attached += OnAttached;
         connections.Detached += OnDetached;
         connections.DevicesChanged += () => MarkDirty(Dirty.Devices);
+        connections.HeartRateHistory.ReadingSaved += OnHeartRateSaved;
         connections.LinkChanged += OnLinkChanged;
         connections.HandsFreeFailed += (address, _) => QueueToast("handsFreeFailed", address);
         connections.HandsFreeChanging += (address, applying) => _ui.Post(_ => SetHandsFreeApplying(address, applying), null);
@@ -173,6 +174,16 @@ internal sealed partial class TrayApp : ApplicationContext
     }
 
     private bool MainLive => _main is { Pane.Ready: true } && _mainShown;
+
+    private void OnHeartRateSaved(ulong address) => _ui.Post(_ =>
+    {
+        if (!_exiting && MainLive)
+        {
+            Utf8JsonWriter writer = _writer.Begin("heartRateSaved");
+            writer.WriteString("address", Mac.Format(address));
+            _main!.Pane.Post(_writer.End());
+        }
+    }, null);
 
     // ---- Thread-pool side: record what changed, post one flush per burst ----
 
@@ -905,6 +916,7 @@ internal sealed partial class TrayApp : ApplicationContext
         }
         Log.Info("ui", "exit requested");
         _exiting = true;
+        _connections.HeartRateHistory.ReadingSaved -= OnHeartRateSaved;
         DestroyPopup();
         DestroyOsd();
         DestroyMain();

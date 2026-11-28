@@ -66,6 +66,8 @@ public sealed class ConnectionManager : IAsyncDisposable
 
     public SettingsStore Settings { get; }
 
+    internal HeartRateHistoryStore HeartRateHistory { get; } = new();
+
     public AapSession? Session => Volatile.Read(ref _session);
 
     /// <summary>UI display only: also the closed session during an automatic re-attach, so the pair keeps its connected look.</summary>
@@ -351,6 +353,7 @@ public sealed class ConnectionManager : IAsyncDisposable
         finally
         {
             _gate.Release();
+            await HeartRateHistory.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -697,7 +700,7 @@ public sealed class ConnectionManager : IAsyncDisposable
         Log.Info("conn", $"attach {Mac.Format(address)} ({reason}): opened");
         // Before the session reads the remembered capabilities and pod-saved settings.
         CheckPairing(address);
-        var session = new AapSession(address, stream, Settings, _link.ProductId(address));
+        var session = new AapSession(address, stream, Settings, HeartRateHistory, _link.ProductId(address));
         SeedHostSettings(address, session.State.ModelNumber);
         if (_reattaching is { } previous && previous.Address == address)
         {

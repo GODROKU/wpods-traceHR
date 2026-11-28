@@ -339,9 +339,21 @@ export const createHome = (ctx: Ctx): Page => {
       <span class="wp-hr__wait" l:text="hr.waiting" />
     </div>
   ) as HTMLDivElement;
+  const historyButton = (
+    <button
+      class="wp-history-link"
+      type="button"
+      onclick={() => {
+        ctx.go('heartRateHistory');
+      }}
+    >
+      <span l:text="history.title" />
+      <Icon name="chevron-right" />
+    </button>
+  ) as HTMLButtonElement;
   features
     .find((f) => f.def.key === 'heartRate')
-    ?.row.append(hrLive, hrWait, hrNote);
+    ?.row.append(hrLive, hrWait, hrNote, historyButton);
 
   let hearingDesc!: HTMLSpanElement;
   let hearingArrow!: HTMLSpanElement;
@@ -865,6 +877,8 @@ export const createHome = (ctx: Ctx): Page => {
     },
     returnFocus: (from) => {
       switch (from) {
+        case 'heartRateHistory':
+          return historyButton;
         case 'controls':
           return toControls;
         case 'hearing':

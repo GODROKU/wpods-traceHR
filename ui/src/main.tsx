@@ -12,6 +12,7 @@ import { createEnhancement } from './pages/enhancement';
 import { createFirstRun } from './pages/firstRun';
 import { createHearing } from './pages/hearing';
 import { createHome } from './pages/home';
+import { createHeartRateHistory } from './pages/heartRateHistory';
 import { createHotkeys } from './pages/hotkeys';
 import { createLanguage } from './pages/language';
 import { createLegal } from './pages/legal';
@@ -37,6 +38,7 @@ const ROUTES: Record<PageName, Route> = {
   unsupported: { create: createUnsupported, title: null, parent: null },
   restartNeeded: { create: createRestartNeeded, title: null, parent: null },
   home: { create: createHome, title: null, parent: null },
+  heartRateHistory: { create: createHeartRateHistory, title: 'history.title', parent: 'home' },
   controls: { create: createControls, title: 'controls.title', parent: 'home' },
   hearing: { create: createHearing, title: 'hearing.title', parent: 'home' },
   windows: {

@@ -1,6 +1,19 @@
 import type { IconName } from './icons';
 
 export type DeviceId = string;
+export type HistoryRange = 'hour' | 'day' | 'week' | 'month';
+export type HeartRatePoint = { timestampMs: number; bpm: number };
+export type HeartRateHistory = {
+  type: 'heartRateHistory';
+  requestId: number;
+  count: number;
+  min: number | null;
+  max: number | null;
+  average: number | null;
+  points: HeartRatePoint[];
+  rows: HeartRatePoint[];
+  error?: boolean;
+};
 export type Battery = { pct: number; charging: boolean } | null;
 export type Batteries = {
   left: Battery;
@@ -271,6 +284,8 @@ type MainInit = { type: 'init' } & Labels &
   };
 
 export type HostToMain =
+  | { type: 'heartRateSaved'; address: DeviceId }
+  | HeartRateHistory
   | CommonMessage
   | MainInit
   | { type: 'devices'; devices: Device[]; attached: DeviceId | null }
@@ -305,6 +320,11 @@ export type HostToPopup =
   | { type: 'focus' };
 
 export type MainToHost =
+  | {
+      type: 'getHeartRateHistory';
+      value: { range: HistoryRange; endMs: number; page: number; requestId: number; address: DeviceId;
+        chartSpanMs: number; chartEndMs: number; recordsEndMs: number };
+    }
   | { type: 'ready'; page: 'main' }
   | { type: 'connect' | 'cancel' | 'disconnect' | 'reconnect'; id: DeviceId }
   | { type: 'setListeningMode'; mode: ListeningMode }

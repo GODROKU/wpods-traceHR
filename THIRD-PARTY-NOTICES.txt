@@ -50,6 +50,23 @@ webrtc-audio-processing 2.1 and abseil-cpp 20240722.0
              pffft (Julien Pommier; FFTPACK, UCAR), RNNoise (copy in webrtc\third_party\rnnoise),
              Ooura FFT (Takuya Ooura), fft (Mark Olesen), spl_sqrt_floor (Wilco Dijkstra, public domain)
 
+Microsoft.Data.Sqlite 10.0.15
+  Files:     Microsoft.Data.Sqlite.dll
+  Copyright: Copyright (c) .NET Foundation and Contributors. All rights reserved.
+             NuGet package: (c) Microsoft Corporation. All rights reserved.
+  License:   MIT License (text below)
+  Source:    https://github.com/dotnet/efcore
+
+SQLitePCLRaw 2.1.13 (SQLite interop and bundle initialization)
+  Files:     SQLitePCLRaw.core.dll, SQLitePCLRaw.provider.e_sqlite3.dll, SQLitePCLRaw.batteries_v2.dll
+  Copyright: Copyright 2014-2024 SourceGear, LLC
+  License:   Apache License 2.0 (text below)
+  Source:    https://github.com/ericsink/SQLitePCL.raw
+
+SQLite (native database engine)
+  Files:     e_sqlite3.dll
+  License:   Public domain (https://sqlite.org/copyright.html)
+
 .NET libraries System.ServiceProcess.ServiceController 10.0.0 and System.Diagnostics.EventLog 10.0.0
   Files:     System.ServiceProcess.ServiceController.dll, System.Diagnostics.EventLog.dll,
              System.Diagnostics.EventLog.Messages.dll (NuGet packages, unmodified)
